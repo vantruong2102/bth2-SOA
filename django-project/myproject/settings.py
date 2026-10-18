@@ -12,8 +12,20 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 
+import os
+
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Cau hinh service dang chay
+DJANGO_SERVICE = os.environ.get('DJANGO_SERVICE', 'auth')
+
+# Dia chi Auth Service cua Bai 2
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (),
+}
+
 
 
 # Quick-start development settings - unsuitable for production
@@ -40,6 +52,7 @@ INSTALLED_APPS = [
 
     'rest_framework',
     'hello',
+    'products',
 ]
 
 MIDDLEWARE = [
@@ -85,8 +98,21 @@ DATABASES = {
         'PASSWORD': '12345',
         'HOST': 'localhost',
         'PORT': '5432',
+    },
+
+    'product_db': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'product_db',
+        'USER': 'postgres',
+        'PASSWORD': '12345',
+        'HOST': 'localhost',
+        'PORT': '5432',
     }
 }
+
+DATABASE_ROUTERS = [
+    'myproject.database_router.ProductDatabaseRouter',
+]
 
 
 # Password validation
@@ -133,10 +159,4 @@ MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
-}
-
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
-    ),
 }

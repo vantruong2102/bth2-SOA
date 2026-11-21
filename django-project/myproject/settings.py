@@ -48,6 +48,9 @@ INSTALLED_APPS = [
 
     # Order Service - Bai 4
     'orders',
+
+    # Report Service - Bai 5
+    'reports',
 ]
 
 
@@ -118,6 +121,15 @@ DATABASES = {
         'HOST': 'localhost',
         'PORT': '5432',
     },
+    # Report Service
+    'reports': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'reports_db',
+        'USER': 'postgres',
+        'PASSWORD': '12345',
+        'HOST': 'localhost',
+        'PORT': '5432',
+},
 }
 
 
@@ -125,6 +137,7 @@ DATABASES = {
 DATABASE_ROUTERS = [
     'myproject.database_router.ProductDatabaseRouter',
     'myproject.database_router.OrderDatabaseRouter',
+    'myproject.database_router.ReportDatabaseRouter',
 ]
 
 

@@ -61,6 +61,24 @@ def get_product(product_id, token):
         return None
 
 
+def set_product_quantity(product, quantity, token):
+    try:
+        response = requests.put(
+            PRODUCT_SERVICE_URL + str(product["id"]) + "/",
+            headers={"Authorization": token},
+            json={
+                "name": product["name"],
+                "description": product.get("description", ""),
+                "price": product["price"],
+                "quantity": quantity,
+            },
+            timeout=5,
+        )
+        return response.status_code == 200
+    except requests.RequestException:
+        return False
+
+
 # 3. Tinh lai tong tien don hang
 def update_order_total(order):
 
@@ -104,9 +122,11 @@ def order_list_create(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    if not isinstance(items_data, list) or len(items_data) == 0:
+    if items_data is None:
+        items_data = []
+    if not isinstance(items_data, list):
         return Response(
-            {"error": "Don hang phai co it nhat mot san pham"},
+            {"error": "items phai la danh sach"},
             status=status.HTTP_400_BAD_REQUEST
         )
 
@@ -118,6 +138,11 @@ def order_list_create(request):
     # Kiem tra tung san pham
     for item in items_data:
 
+        if not isinstance(item, dict):
+            return Response(
+                {"error": "Moi san pham phai la object"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         product_id = item.get("product_id")
         quantity = item.get("quantity")
 
@@ -232,6 +257,12 @@ def order_detail(request, pk):
 
     elif request.method == "PUT":
 
+        if set(request.data.keys()) != {"status"}:
+            return Response(
+                {"error": "Chi cho phep cap nhat status"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         serializer = OrderSerializer(
             order,
             data=request.data,
@@ -311,25 +342,52 @@ def order_item_list_create(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    try:
+        product_id = int(product_id)
+    except (TypeError, ValueError):
+        return Response(
+            {"error": "product_id khong hop le"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
     if product.get("quantity", 0) < quantity:
         return Response(
             {"error": "San pham khong du so luong trong kho"},
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    if order.status != "pending":
+        return Response(
+            {"error": "Chi co the them san pham vao don pending"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
     unit_price = Decimal(str(product["price"]))
     total_price = unit_price * quantity
 
-    item = OrderItem.objects.create(
-        order=order,
-        product_id=product_id,
-        product_name=product["name"],
-        quantity=quantity,
-        unit_price=unit_price,
-        total_price=total_price
-    )
+    if not set_product_quantity(product, product["quantity"] - quantity, token):
+        return Response(
+            {"error": "Khong cap nhat duoc ton kho qua Product Service"},
+            status=status.HTTP_502_BAD_GATEWAY
+        )
 
-    update_order_total(order)
+    try:
+        with transaction.atomic(using="orders"):
+            item = OrderItem.objects.create(
+                order=order,
+                product_id=product_id,
+                product_name=product["name"],
+                quantity=quantity,
+                unit_price=unit_price,
+                total_price=total_price
+            )
+            update_order_total(order)
+    except Exception:
+        set_product_quantity(product, product["quantity"], token)
+        return Response(
+            {"error": "Khong the luu san pham vao don hang"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
     serializer = OrderItemSerializer(item)
 
